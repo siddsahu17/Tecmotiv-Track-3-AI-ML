@@ -30,6 +30,7 @@ CATEGORIES_FILE = "categories.json"
 TRAIN_STATS_FILE = "train_stats.json"
 METRICS_FILE = "metrics.json"
 MODEL_INFO_FILE = "model_info.json"
+LEAKAGE_METRICS_FILE = "leakage_demo.json"
 
 # --- Runtime -------------------------------------------------------------------
 MODEL_VERSION = os.getenv("MODEL_VERSION", "1.0.0")

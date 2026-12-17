@@ -79,7 +79,7 @@ class LGBMModel:
         self.model_ = lgb.LGBMClassifier(**{**LGBM_FIXED, **self.params})
         kw: dict[str, Any] = {}
         if eval_set is not None:
-            kw["eval_set"] = [eval_set]
+            kw["eval_X"], kw["eval_y"] = (eval_set[0],), (eval_set[1],)
             kw["eval_metric"] = "binary_logloss"
             kw["callbacks"] = [lgb.early_stopping(early_stopping_rounds, verbose=False)] if early_stopping_rounds else []
         self.model_.fit(X, y, **kw)

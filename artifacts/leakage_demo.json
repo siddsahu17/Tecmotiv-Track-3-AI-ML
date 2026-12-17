@@ -1,0 +1,31 @@
+{
+  "split": "random 80/20 stratified",
+  "n_test": 8000,
+  "variants": [
+    {
+      "variant": "job-start features only (honest)",
+      "n_features": 17,
+      "auc": 0.6097286232613464,
+      "brier": 0.1588255727107234,
+      "cost_per_job": 1.61025,
+      "alert_rate": 0.96425
+    },
+    {
+      "variant": "+ all 4 leaky columns",
+      "n_features": 21,
+      "auc": 1.0,
+      "brier": 1.000000000034636e-12,
+      "cost_per_job": 0.0,
+      "alert_rate": 0.2045
+    },
+    {
+      "variant": "+ partial_bytes_transferred only",
+      "n_features": 18,
+      "auc": 0.9990010088840191,
+      "brier": 0.010791971635994874,
+      "cost_per_job": 0.096,
+      "alert_rate": 0.20575
+    }
+  ],
+  "always_alert_cost": 1.591
+}

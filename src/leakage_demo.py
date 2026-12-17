@@ -17,7 +17,9 @@ import pandas as pd
 from sklearn.model_selection import train_test_split
 
 from src.config import (
+    ARTIFACTS_DIR,
     DATA_PATH,
+    LEAKAGE_METRICS_FILE,
     EDA_SUMMARY_PATH,
     LEAKAGE_REPORT_PATH,
     LEAKY_COLUMNS,
@@ -111,6 +113,10 @@ def main() -> None:
     ]
     LEAKAGE_REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
     LEAKAGE_REPORT_PATH.write_text("\n".join(md), encoding="utf-8", newline="\n")
+    ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+    (ARTIFACTS_DIR / LEAKAGE_METRICS_FILE).write_text(
+        json.dumps({"split": "random 80/20 stratified", "n_test": int(len(te)), "variants": rows,
+                    "always_alert_cost": base["always_alert"]}, indent=2), encoding="utf-8", newline="\n")
     print(f"wrote {LEAKAGE_REPORT_PATH.relative_to(LEAKAGE_REPORT_PATH.parents[1])}")
 
 
