@@ -149,6 +149,7 @@ artifacts/           model, calibrator, categories, train_stats.json, metrics.js
 reports/             eda.md, leakage_demo.md, results.md, reliability.png, drift_*.md, figures/
 tests/               pytest suite + fixtures (fake_future.csv, shifted_batch.csv, build_fixtures.py)
 decisions.md         Q1-Q6, results, requirements table, stand-ins, AI log
+AI_USAGE.md          how the AI assistant was used, checked, and where it was wrong
 ```
 
 ## Verification

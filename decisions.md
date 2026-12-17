@@ -211,7 +211,7 @@ Let p = calibrated P(fail) for one job. Expected cost of each action:
 
 ## AI log
 
-**Tool used:** Claude (Claude Code) as the only assistant.
+**Tool used:** Claude (Claude Code) as the only assistant. A fuller write-up of how the AI was used and checked is in [`AI_USAGE.md`](AI_USAGE.md).
 
 **Main things asked:**
 1. Build a reproducible EDA (`src/eda.py`, report, notebook, summary JSON) with takeaways written only from computed numbers.
