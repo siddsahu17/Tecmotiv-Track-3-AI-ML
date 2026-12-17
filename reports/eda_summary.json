@@ -1790,21 +1790,21 @@
       "n_hidden_cells": 0
     },
     "concurrent_queue_2x2": {
-      "conc>=16=False|queue>=100=False": {
-        "rate": 0.1619,
-        "n": 20105
+      "conc_high=False|queue_high=False": {
+        "rate": 0.162021,
+        "n": 20306
       },
-      "conc>=16=False|queue>=100=True": {
-        "rate": 0.227449,
-        "n": 10288
+      "conc_high=False|queue_high=True": {
+        "rate": 0.228512,
+        "n": 10087
       },
-      "conc>=16=True|queue>=100=False": {
-        "rate": 0.248755,
-        "n": 6428
+      "conc_high=True|queue_high=False": {
+        "rate": 0.247803,
+        "n": 6485
       },
-      "conc>=16=True|queue>=100=True": {
-        "rate": 0.309846,
-        "n": 3179
+      "conc_high=True|queue_high=True": {
+        "rate": 0.31294,
+        "n": 3122
       }
     }
   },

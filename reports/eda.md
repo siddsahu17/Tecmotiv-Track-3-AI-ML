@@ -223,14 +223,14 @@ Cells with fewer than 50 jobs are greyed out.
 
 **Takeaway:** Large files (1k MB and up) are worse for every protocol, and sftp is worse in every size band. The two effects stack: the worst cell is sftp x >=10k at 33.1% (n=148), and sftp is already 24.5% for mid-size files. This looks mostly additive, with no sign of a protocol that only fails on big files.
 
-|  | queue_depth < 100 | queue_depth >= 100 |
+|  | queue_depth < 101 | queue_depth >= 101 |
 |---|---|---|
-| concurrent_jobs < 16 | 16.2% (n=20,105) | 22.7% (n=10,288) |
-| concurrent_jobs >= 16 | 24.9% (n=6,428) | 31.0% (n=3,179) |
+| concurrent_jobs < 16 | 16.2% (n=20,306) | 22.9% (n=10,087) |
+| concurrent_jobs >= 16 | 24.8% (n=6,485) | 31.3% (n=3,122) |
 
 ![s6_concurrent_x_queue](figures/eda/s6_concurrent_x_queue.png)
 
-**Takeaway:** The two load thresholds add up. Neither high gives 16.2%, one high gives 22.7% / 24.9%, and both give 31.0%. The steps are similar with or without the other factor (+6.6 vs +6.1 points for the queue step), so the effects are roughly additive on the rate scale. The 2x2 table above summarises it. Lowest cell: 4-7 x 75-99 at 14.7%.
+**Takeaway:** The two load thresholds add up. Neither high gives 16.2%, one high gives 22.9% / 24.8%, and both give 31.3%. The steps are similar with or without the other factor (+6.6 vs +6.5 points for the queue step), so the effects are roughly additive on the rate scale. The 2x2 table above summarises it. Lowest cell: 4-7 x 75-99 at 14.7%.
 
 ![s6_quota_x_protocol](figures/eda/s6_quota_x_protocol.png)
 
@@ -301,13 +301,13 @@ Back-test: with bounds fitted on Jan-May, the June jobs flagged would be **1** (
 
 Every one of the 60 tenants appears in January and is still active in June. June has 0 tenants not seen in Jan-May (per-tenant first-seen month is in `eda_summary.json → tenants.first_seen_month`).
 
-**Conclusion: `tenant_id` is not safe as a raw feature.** (1) Future data contains unseen tenants, and a one-hot or categorical tenant column has no value for them. (2) This training set has *no* tenant cold-starts at all, so any validation would hide how the model behaves on a new tenant. It would look good offline and silently degrade online. (3) The tenant signal is real but only moderately stable over time. If we use it, the only defensible form is a *smoothed historical tenant failure rate*: computed from the training window only, shrunk toward the global rate, and falling back to the global rate for unseen tenants (which are also routed to review). It must earn its place by lowering expected cost on the June test month.
+**Conclusion: `tenant_id` is not safe as a raw feature.** (1) Future data contains unseen tenants, and a one-hot or categorical tenant column has no value for them. (2) This training set has *no* natural tenant cold-starts, so a time split alone would hide how the model behaves on a new tenant. Validation must also hold out whole tenants (GroupKFold on tenant_id, brief requirement 2) to simulate them. (3) The tenant signal is real but only moderately stable over time. If we use it, the only defensible form is a *smoothed historical tenant failure rate*: computed from the training window only, shrunk toward the global rate, and falling back to the global rate for unseen tenants (which are also routed to review). It must earn its place by lowering expected cost on the June test month.
 
 ## 9. Time & drift preview
 
 ![s9_hour_x_dow](figures/eda/s9_hour_x_dow.png)
 
-**Takeaway:** Cell rates range 13.3%-29.9%, but each cell has only about 192+ jobs (95% CI half-width up to ±5.7 points at the base rate), so most of that spread is noise. The only consistent pattern is the warmer band at hours 2-4 across days. There is no day-of-week structure, so no hour x day feature is needed.
+**Takeaway:** Cell rates range 13.3%-29.9%, but each cell has only about 192+ jobs (95% CI half-width up to ±5.7 points at the base rate), so most of that spread is noise. The only consistent pattern is the warmer band at hours 2-4 on most (not all) days. There is no day-of-week structure, so no hour x day feature is needed.
 
 ![s9_month_box_size_mb](figures/eda/s9_month_box_size_mb.png)
 
@@ -356,7 +356,7 @@ Every feature, and the tenant mix, is stable (max PSI 0.0093, against the usual 
 3. **The cost threshold is 0.091, far below the 20.4% base rate.** None of the 181 single-feature and interaction groups checked has a rate below it. The lowest is concurrent_bucket=4-7&queue_bucket=75-99 at 14.7% (n=1265). → The model will alert on most jobs. Savings over always-alert (1.591/job) only come from combining several low-risk signals until p_fail drops below 9.1%. Calibration of the *low* tail matters most, and the always-alert baseline will be hard to beat by much.
 4. **Threshold effects, not slopes** (concurrent_jobs at 16, queue_depth at about 100, size and latency only in the top decile, hours 2-4). → LightGBM is the primary model. A logistic baseline would need hand-made threshold flags (`concurrent_jobs >= 16`, `queue_depth > 100`, log size, `is_archive`) to compete. Those flags are cheap to add in `features.py`.
 5. **Interactions look additive** (concurrency x queue, quota x protocol, protocol x size). → A shallow tree model (small num_leaves, strong min_child_samples) should be enough. Deep trees would mostly fit noise.
-6. **`tenant_id` is excluded as a raw feature.** The effect is real (p < 1e-6) but only moderately stable (rho 0.51), and train has zero tenant cold-starts to validate against. → Optionally test a smoothed, training-window-only tenant rate with a global fallback. Unseen tenants → decision -1.
+6. **`tenant_id` is excluded as a raw feature.** The effect is real (p < 1e-6) but only moderately stable (rho 0.51), and train has no natural tenant cold-starts. → Validate with folds grouped by tenant to simulate unseen tenants; optionally test a smoothed, training-window-only tenant rate with a global fallback. Unseen tenants → decision -1.
 7. **`source`, `region`, `chunk_size_mb` and `day_of_week` show no marginal signal** (p = 0.31, 0.4, 0.88, 0.78). → Keep them in the first model so interactions can surface, but drop any that don't lower June cost (a smaller surface means fewer OOD triggers).
 8. **The OOD review bounds are the training [min, max]** for numerics plus the training category sets. In the back-test only 1 June job would be reviewed vs 14 under p0.1/p99.9. → Store min/max in `artifacts/train_stats.json`. Use p0.1/p99.9 only as drift indicators.
 9. **No drift inside train.csv** (max PSI 0.0093, stable label rate). → The Jan-Apr / May / June split is safe to use as-is. Calibrating on May should transfer to June. Drift handling is for future files.
@@ -368,6 +368,6 @@ Every feature, and the tenant mix, is stable (max PSI 0.0093, against the usual 
 - **Is `dest_latency_ms == 0` a failed or missing health check rather than a real 0 ms?** With n = 14 we can't tell from the data.
 - **Is the hours 2-4 UTC bump a real operational window** (maintenance, batch load) that will persist, or a quirk of the simulation? It is significant but small.
 - **Is the concurrency threshold of 16 a fixed platform limit,** or tenant-specific? If it is tenant-specific, unseen tenants could behave differently.
-- **Should a smoothed tenant failure rate be used at all,** given there are no cold-starts to validate it on? It can be simulated by holding out tenants. This is still to be decided.
+- **Should a smoothed tenant failure rate be used at all,** given there are no natural cold-starts? Its value on new tenants can only be measured with tenant-grouped folds. This is still to be decided.
 - **Chunk size x file size interaction** (small chunks on huge files) was not examined. The marginal effect is nil.
 - `docs/brief.md` is referenced in CLAUDE.md but not present in the repo. This EDA relies on CLAUDE.md and `docs/data_dictionary.md` only.

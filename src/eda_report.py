@@ -10,8 +10,8 @@ from typing import Any
 
 import pandas as pd
 
-from src.config import COST_ABSTAIN, COST_FN, COST_FP, EDA_REPORT_PATH, LEAKY_COLS, NUMERIC_FEATURES
-from src.eda import CATEGORICAL_FEATURES, DRIFT_COLS, MIN_CELL_N, column_overview
+from src.config import HIGH_CONCURRENCY_MIN, HIGH_QUEUE_MIN, COST_ABSTAIN, COST_FN, COST_FP, EDA_REPORT_PATH, LEAKY_COLUMNS, NUMERIC
+from src.eda import CATEGORICAL, DRIFT_COLS, MIN_CELL_N, column_overview
 
 
 def pct(x: float, d: int = 1) -> str:
@@ -169,7 +169,7 @@ def write_report(S: dict[str, Any], fig_paths: dict[str, str], df: pd.DataFrame)
                    [[c, fp(C[c]["chi2_p"]),
                      f"{C[c]['min_rate_value']} {pct(C[c]['by_value'][C[c]['min_rate_value']]['rate'])}",
                      f"{C[c]['max_rate_value']} {pct(C[c]['by_value'][C[c]['max_rate_value']]['rate'])}",
-                     ", ".join(above(C[c]["by_value"], p)) or "none"] for c in CATEGORICAL_FEATURES]))
+                     ", ".join(above(C[c]["by_value"], p)) or "none"] for c in CATEGORICAL]))
     ft = C["file_type"]["by_value"]
     r.fig("s4_rate_file_type",
           f"The archive types stand out: zip {pct(ft['zip']['rate'])} and tar.gz {pct(ft['tar.gz']['rate'])}, both with CIs above "
@@ -194,7 +194,7 @@ def write_report(S: dict[str, Any], fig_paths: dict[str, str], df: pd.DataFrame)
     r.add("A depth-1 decision tree (each side at least 1,000 jobs) finds the single best split per feature. It is a data-driven "
           "way to spot threshold effects. 'Ratio' is the failure rate above the split divided by the rate below it.\n")
     rows = []
-    for c in NUMERIC_FEATURES:
+    for c in NUMERIC:
         st = N[c]["stump"]
         rows.append([c, f"{N[c]['spearman_with_failed']:+.3f} (p={fp(N[c]['spearman_p'])})",
                      f"<= {st['threshold']:g}", f"{pct(st['rate_le'])} (n={st['n_le']:,})",
@@ -278,10 +278,10 @@ def write_report(S: dict[str, Any], fig_paths: dict[str, str], df: pd.DataFrame)
           f"(n={ps[I['protocol_x_size']['max_cell']]['n']}), and sftp is already {pct(ps['sftp|10-100']['rate'])} for "
           "mid-size files. This looks mostly additive, with no sign of a protocol that only fails on big files.")
     cq = I["concurrent_queue_2x2"]
-    k00, k01, k10, k11 = (f"conc>=16={a}|queue>=100={b}" for a in ("False", "True") for b in ("False", "True"))
-    r.add(md_table(["", "queue_depth < 100", "queue_depth >= 100"], [
-        ["concurrent_jobs < 16", f"{pct(cq[k00]['rate'])} (n={cq[k00]['n']:,})", f"{pct(cq[k01]['rate'])} (n={cq[k01]['n']:,})"],
-        ["concurrent_jobs >= 16", f"{pct(cq[k10]['rate'])} (n={cq[k10]['n']:,})", f"{pct(cq[k11]['rate'])} (n={cq[k11]['n']:,})"],
+    k00, k01, k10, k11 = (f"conc_high={a}|queue_high={b}" for a in ("False", "True") for b in ("False", "True"))
+    r.add(md_table(["", f"queue_depth < {HIGH_QUEUE_MIN}", f"queue_depth >= {HIGH_QUEUE_MIN}"], [
+        [f"concurrent_jobs < {HIGH_CONCURRENCY_MIN}", f"{pct(cq[k00]['rate'])} (n={cq[k00]['n']:,})", f"{pct(cq[k01]['rate'])} (n={cq[k01]['n']:,})"],
+        [f"concurrent_jobs >= {HIGH_CONCURRENCY_MIN}", f"{pct(cq[k10]['rate'])} (n={cq[k10]['n']:,})", f"{pct(cq[k11]['rate'])} (n={cq[k11]['n']:,})"],
     ]))
     r.fig("s6_concurrent_x_queue",
           f"The two load thresholds add up. Neither high gives {pct(cq[k00]['rate'])}, one high gives "
@@ -350,8 +350,9 @@ def write_report(S: dict[str, Any], fig_paths: dict[str, str], df: pd.DataFrame)
           f"{len(TN['june_tenants_not_in_jan_may'])} tenants not seen in Jan-May (per-tenant first-seen month is in "
           "`eda_summary.json → tenants.first_seen_month`).\n")
     r.add("**Conclusion: `tenant_id` is not safe as a raw feature.** (1) Future data contains unseen tenants, and a one-hot or "
-          "categorical tenant column has no value for them. (2) This training set has *no* tenant cold-starts at all, so any "
-          "validation would hide how the model behaves on a new tenant. It would look good offline and silently degrade online. "
+          "categorical tenant column has no value for them. (2) This training set has *no* natural tenant cold-starts, so a time "
+          "split alone would hide how the model behaves on a new tenant. Validation must also hold out whole tenants "
+          "(GroupKFold on tenant_id, brief requirement 2) to simulate them. "
           "(3) The tenant signal is real but only moderately stable over time. If we use it, the only defensible form is a "
           "*smoothed historical tenant failure rate*: computed from the training window only, shrunk toward the global rate, "
           "and falling back to the global rate for unseen tenants (which are also routed to review). It must earn its place by "
@@ -362,7 +363,7 @@ def write_report(S: dict[str, Any], fig_paths: dict[str, str], df: pd.DataFrame)
     r.fig("s9_hour_x_dow",
           f"Cell rates range {pct(TM['hour_dow_rate_min'])}-{pct(TM['hour_dow_rate_max'])}, but each cell has only about "
           f"{TM['hour_dow_min_cell_n']}+ jobs (95% CI half-width up to ±{cell_ci_halfwidth * 100:.1f} points at the base rate), so most of that spread is noise. The only consistent pattern "
-          f"is the warmer band at hours {hour_span} across days. There is no day-of-week structure, so no hour x day feature is needed.")
+          f"is the warmer band at hours {hour_span} on most (not all) days. There is no day-of-week structure, so no hour x day feature is needed.")
     mm = TM["monthly_median"]
     for c in DRIFT_COLS:
         vals = list(mm[c].values())
@@ -389,7 +390,7 @@ def write_report(S: dict[str, Any], fig_paths: dict[str, str], df: pd.DataFrame)
     # ---------------------------------------------------------------- findings
     r.add("## Key findings → modelling decisions\n")
     r.add(
-        f"1. **Four leaky columns are excluded** (`{'`, `'.join(LEAKY_COLS)}`). {len(strong_leaks)} give AUC {min(strong_leaks.values()):.3f}-{max(strong_leaks.values()):.3f} alone, and "
+        f"1. **Four leaky columns are excluded** (`{'`, `'.join(LEAKY_COLUMNS)}`). {len(strong_leaks)} give AUC {min(strong_leaks.values()):.3f}-{max(strong_leaks.values()):.3f} alone, and "
         f"`partial_bytes_transferred` / size reconstructs the label {pct(L['partial_ratio_rule_accuracy'])} of the time. "
         "→ They stay out of `src/features.py`. `src/leakage_demo.py` will show the inflated score they produce, using "
         "partial_bytes as the headline example.\n"
@@ -409,7 +410,7 @@ def write_report(S: dict[str, Any], fig_paths: dict[str, str], df: pd.DataFrame)
         "5. **Interactions look additive** (concurrency x queue, quota x protocol, protocol x size). → A shallow tree model "
         "(small num_leaves, strong min_child_samples) should be enough. Deep trees would mostly fit noise.\n"
         f"6. **`tenant_id` is excluded as a raw feature.** The effect is real (p {fp(TN['chi2_p'])}) but only moderately stable "
-        f"(rho {TN['ref_vs_june_rate_spearman']:.2f}), and train has zero tenant cold-starts to validate against. → Optionally test a "
+        f"(rho {TN['ref_vs_june_rate_spearman']:.2f}), and train has no natural tenant cold-starts. → Validate with folds grouped by tenant to simulate unseen tenants; optionally test a "
         "smoothed, training-window-only tenant rate with a global fallback. Unseen tenants → decision -1.\n"
         f"7. **`source`, `region`, `chunk_size_mb` and `day_of_week` show no marginal signal** (p = {fp(C['source']['chi2_p'])}, "
         f"{fp(C['region']['chi2_p'])}, {fp(N['chunk_size_mb']['spearman_p'])}, {fp(TM['dow_chi2_p'])}). → Keep them in the "
@@ -433,8 +434,8 @@ def write_report(S: dict[str, Any], fig_paths: dict[str, str], df: pd.DataFrame)
         "simulation? It is significant but small.\n"
         f"- **Is the concurrency threshold of {conc_thr} a fixed platform limit,** or tenant-specific? If it is tenant-specific, unseen tenants could "
         "behave differently.\n"
-        "- **Should a smoothed tenant failure rate be used at all,** given there are no cold-starts to validate it on? It can be "
-        "simulated by holding out tenants. This is still to be decided.\n"
+        "- **Should a smoothed tenant failure rate be used at all,** given there are no natural cold-starts? Its value on new tenants can only be "
+        "measured with tenant-grouped folds. This is still to be decided.\n"
         "- **Chunk size x file size interaction** (small chunks on huge files) was not examined. The marginal effect is nil.\n"
         "- `docs/brief.md` is referenced in CLAUDE.md but not present in the repo. This EDA relies on CLAUDE.md and "
         "`docs/data_dictionary.md` only.\n")

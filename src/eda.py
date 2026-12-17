@@ -27,7 +27,7 @@ from sklearn.model_selection import StratifiedKFold
 from sklearn.tree import DecisionTreeClassifier
 
 from src.config import (
-    CATEGORICAL_FEATURES,
+    CATEGORICAL,
     COST_ABSTAIN,
     COST_FN,
     COST_FP,
@@ -36,16 +36,18 @@ from src.config import (
     EDA_FIG_DIR,
     EDA_REPORT_PATH,
     EDA_SUMMARY_PATH,
+    HIGH_CONCURRENCY_MIN,
+    HIGH_QUEUE_MIN,
     ID_COL,
-    LEAKY_COLS,
-    NUMERIC_FEATURES,
+    LEAKY_COLUMNS,
+    NUMERIC,
     REPORTS_DIR,
     SEED,
     TARGET,
     TENANT_COL,
     TEST_START,
     TS_COL,
-    alert_threshold,
+    ALERT_THRESHOLD,
 )
 
 # --- Plot style (one consistent colour for "failed") ---------------------------
@@ -215,7 +217,7 @@ def column_overview(df: pd.DataFrame) -> pd.DataFrame:
         "n_unique": raw.nunique(dropna=True),
         "n_missing": raw.isna().sum(),
         "pct_missing": raw.isna().mean(),
-        "role": ["target" if c == TARGET else "LEAKY (post-job)" if c in LEAKY_COLS
+        "role": ["target" if c == TARGET else "LEAKY (post-job)" if c in LEAKY_COLUMNS
                  else "identifier" if c in (ID_COL, TENANT_COL) else "job-start" for c in raw.columns],
     })
 
@@ -223,7 +225,7 @@ def column_overview(df: pd.DataFrame) -> pd.DataFrame:
 def fig_missing_values(df: pd.DataFrame) -> Figure:
     miss = df.drop(columns=DERIVED_COLS).isna().sum()
     fig, ax = _new_fig((9, 4.5))
-    colors = [LEAK_COLOR if c in LEAKY_COLS else SAFE_COLOR for c in miss.index]
+    colors = [LEAK_COLOR if c in LEAKY_COLUMNS else SAFE_COLOR for c in miss.index]
     ax.bar(range(len(miss)), miss.values, color=colors)
     for i, v in enumerate(miss.values):
         ax.text(i, v, f"{v:,}", ha="center", va="bottom", fontsize=7)
@@ -343,7 +345,7 @@ def single_feature_auc(df: pd.DataFrame) -> pd.DataFrame:
         else:
             score, kind = oof_target_encode(s.fillna("<missing>").astype(str), y, cv), "categorical (5-fold OOF target mean)"
         auc = roc_auc_score(y, score)
-        rows.append({"column": col, "kind": kind, "auc_raw": auc, "auc": max(auc, 1 - auc), "leaky": col in LEAKY_COLS})
+        rows.append({"column": col, "kind": kind, "auc_raw": auc, "auc": max(auc, 1 - auc), "leaky": col in LEAKY_COLUMNS})
     return pd.DataFrame(rows).sort_values("auc").reset_index(drop=True)
 
 
@@ -599,9 +601,9 @@ def interaction_stats(df: pd.DataFrame) -> dict[str, Any]:
         out[key] = {"cells": cells, "max_cell": hi, "max_rate": shown[hi]["rate"], "min_cell": lo,
                     "min_rate": shown[lo]["rate"], "n_hidden_cells": len(cells) - len(shown)}
     # Is the concurrency x queue effect additive? Compare the joint high-high cell to each factor alone.
-    hc, hq = d["concurrent_jobs"] >= 16, d["queue_depth"] >= 100
+    hc, hq = d["concurrent_jobs"] >= HIGH_CONCURRENCY_MIN, d["queue_depth"] >= HIGH_QUEUE_MIN
     out["concurrent_queue_2x2"] = {
-        f"conc>=16={a}|queue>=100={b}": {"rate": float(d.loc[(hc == a) & (hq == b), TARGET].mean()),
+        f"conc_high={a}|queue_high={b}": {"rate": float(d.loc[(hc == a) & (hq == b), TARGET].mean()),
                                          "n": int(((hc == a) & (hq == b)).sum())}
         for a in (False, True) for b in (False, True)
     }
@@ -724,8 +726,8 @@ def tenant_stats(df: pd.DataFrame) -> dict[str, Any]:
     t = tenant_period_rates(df).dropna()
     rho, rho_p = spearmanr(t["rate_ref"], t["rate_cur"])
     # Do job-start features explain the tenant differences? Correlate tenant rate with tenant feature means.
-    means = df.groupby(TENANT_COL)[NUMERIC_FEATURES].mean()
-    corr = {c: float(spearmanr(means[c], tbl["rate"].reindex(means.index))[0]) for c in NUMERIC_FEATURES}
+    means = df.groupby(TENANT_COL)[NUMERIC].mean()
+    corr = {c: float(spearmanr(means[c], tbl["rate"].reindex(means.index))[0]) for c in NUMERIC}
     ref_tenants = set(df.loc[df[TS_COL] < TEST_START, TENANT_COL])
     cur_tenants = set(df.loc[df[TS_COL] >= TEST_START, TENANT_COL])
     return {
@@ -795,8 +797,8 @@ def psi_table(df: pd.DataFrame) -> pd.DataFrame:
     ref = df[df[TS_COL] < TEST_START]
     cur = df[df[TS_COL] >= TEST_START]
     rows = []
-    for c in CATEGORICAL_FEATURES + NUMERIC_FEATURES + [TENANT_COL]:
-        cat = c in CATEGORICAL_FEATURES or c == TENANT_COL or is_low_card(df[c])
+    for c in CATEGORICAL + NUMERIC + [TENANT_COL]:
+        cat = c in CATEGORICAL or c == TENANT_COL or is_low_card(df[c])
         v = psi(ref[c], cur[c], categorical=cat)
         rows.append({"feature": c, "psi": v, "binning": "per value" if cat else "Jan-May deciles",
                      "verdict": "stable (<0.1)" if v < 0.1 else "moderate (0.1-0.25)" if v < 0.25 else "major (>0.25)"})
@@ -827,7 +829,7 @@ def time_stats(df: pd.DataFrame) -> dict[str, Any]:
 # 10. Correlations
 # =============================================================================
 def fig_spearman(df: pd.DataFrame) -> Figure:
-    corr = df[NUMERIC_FEATURES].corr(method="spearman")
+    corr = df[NUMERIC].corr(method="spearman")
     fig, ax = _new_fig((7.5, 6.5))
     im = ax.imshow(corr.to_numpy(), cmap="RdBu_r", vmin=-1, vmax=1)
     for i in range(len(corr)):
@@ -843,7 +845,7 @@ def fig_spearman(df: pd.DataFrame) -> Figure:
 
 
 def correlation_stats(df: pd.DataFrame) -> dict[str, Any]:
-    corr = df[NUMERIC_FEATURES].corr(method="spearman")
+    corr = df[NUMERIC].corr(method="spearman")
     off = corr.where(~np.eye(len(corr), dtype=bool)).abs().stack()
     pair = off.idxmax()
     return {"matrix": {r: {c: float(corr.loc[r, c]) for c in corr.columns} for r in corr.index},
@@ -866,9 +868,9 @@ def all_figures(df: pd.DataFrame) -> dict[str, Any]:
         "s3_duration_by_outcome": lambda: fig_duration(df),
         "s3_partial_bytes_ratio_by_outcome": lambda: fig_partial_bytes_ratio(df),
     }
-    for c in CATEGORICAL_FEATURES:
+    for c in CATEGORICAL:
         figs[f"s4_rate_{c}"] = lambda c=c: fig_categorical_rate(df, c)
-    for c in NUMERIC_FEATURES:
+    for c in NUMERIC:
         figs[f"s5_dist_{c}"] = lambda c=c: fig_numeric_distribution(df, c)
         figs[f"s5_rate_{c}"] = lambda c=c: fig_numeric_rate(df, c)
     for k in INTERACTIONS:
@@ -887,11 +889,11 @@ def all_figures(df: pd.DataFrame) -> dict[str, Any]:
 def decision_context(df: pd.DataFrame) -> dict[str, Any]:
     """Cost-matrix numbers that frame the EDA: baselines and whether any simple segment is 'safe' to not alert."""
     p = overall_rate(df)
-    thr = alert_threshold()
+    thr = ALERT_THRESHOLD
     d = add_buckets(df)
     groups: dict[str, tuple[float, int]] = {}
-    for c in CATEGORICAL_FEATURES + NUMERIC_FEATURES:
-        tbl = numeric_rate_table(df, c)[0] if c in NUMERIC_FEATURES else rate_table(df, c)
+    for c in CATEGORICAL + NUMERIC:
+        tbl = numeric_rate_table(df, c)[0] if c in NUMERIC else rate_table(df, c)
         groups.update({f"{c}={i}": (float(r), int(n)) for i, r, n in zip(tbl.index, tbl["rate"], tbl["n"])})
     for key, (row, col, *_rest) in INTERACTIONS.items():
         rate, n = crosstab_rate(d, row, col)
@@ -920,14 +922,14 @@ def compute_summary(df: pd.DataFrame) -> dict[str, Any]:
         "health": health_checks(df),
         "target": target_stats(df),
         "leakage": leakage_stats(df, auc_df),
-        "categorical": {c: categorical_stats(df, c) for c in CATEGORICAL_FEATURES},
-        "numeric": {c: numeric_stats(df, c) for c in NUMERIC_FEATURES},
+        "categorical": {c: categorical_stats(df, c) for c in CATEGORICAL},
+        "numeric": {c: numeric_stats(df, c) for c in NUMERIC},
         "interactions": interaction_stats(df),
         "outliers": {"groups": table_records(outlier_table(df)),
                      "point_masses": point_masses(df, ["size_mb", "dest_latency_ms", "queue_depth"])},
-        "ood": {"bounds_full_train": ood_bounds(df, NUMERIC_FEATURES),
-                "flag_rate_june_with_jan_may_bounds": ood_flag_rates(ref, cur, NUMERIC_FEATURES),
-                "categories_seen": {c: sorted(map(str, df[c].unique())) for c in CATEGORICAL_FEATURES}},
+        "ood": {"bounds_full_train": ood_bounds(df, NUMERIC),
+                "flag_rate_june_with_jan_may_bounds": ood_flag_rates(ref, cur, NUMERIC),
+                "categories_seen": {c: sorted(map(str, df[c].unique())) for c in CATEGORICAL}},
         "tenants": tenant_stats(df),
         "time": time_stats(df),
         "correlations": correlation_stats(df),

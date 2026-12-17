@@ -1,15 +1,27 @@
-# Python-generated files
+# Python
 __pycache__/
 *.py[oc]
 build/
 dist/
 wheels/
 *.egg-info
+.pytest_cache/
 
 # Virtual environments
 .venv
 
+# Secrets / local config (only .env.example is committed)
+.env
+.env.*
+!.env.example
 
+# Data: train.csv is supplied separately (see README), never committed
+data/*.csv
+
+# Local outputs
+pred.csv
+*.tmp
+
+# Private working files
 Track3_AI_ML.pdf
-
 CLAUDE.md

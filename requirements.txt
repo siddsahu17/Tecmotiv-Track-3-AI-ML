@@ -1,10 +1,22 @@
-# Pinned so `make run` / `make eda` are reproducible. Python 3.12 (see .python-version).
+# Every dependency pinned. Python 3.12 (see .python-version; Docker uses python:3.12-slim).
+# Data / modelling
 numpy==2.5.5
 pandas==3.1.2
 scipy==1.18.1
 scikit-learn==1.10.0
+lightgbm==4.7.0
+interpret-core[required,ebm]==0.7.8
+joblib==1.6.0
 matplotlib==3.11.2
-# Notebook execution (notebooks/01_eda.ipynb is executed by `make eda`)
+# API
+fastapi==0.168.1
+starlette==1.10.0
+pydantic==2.14.4
+uvicorn==0.58.0
+# Tests
+pytest==9.2.0
+httpx==0.29.0
+# Notebook execution (`make eda` executes notebooks/01_eda.ipynb)
 ipykernel==7.4.0
 nbformat==5.11.1
 nbclient==0.11.0
