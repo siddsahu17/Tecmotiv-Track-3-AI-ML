@@ -1,13 +1,12 @@
 [project]
 name = "tecmotiv"
 version = "0.1.0"
-description = "Add your description here"
+description = "IMDX job-failure early warning (Tecmotiv Track 3). Pinned dependencies live in requirements.txt."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "pandas",
     "numpy",
-    "seaborn",
     "matplotlib",
     "scikit-learn",
 ]

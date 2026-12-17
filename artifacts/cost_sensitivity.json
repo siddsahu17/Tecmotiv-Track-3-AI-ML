@@ -1,0 +1,36 @@
+{
+  "model": "ebm",
+  "calibrator": "none",
+  "n_june": 6743,
+  "p_min": 0.10468474540495337,
+  "p_quantiles": {
+    "0.05": 0.12139787754581534,
+    "0.25": 0.15053292657848816,
+    "0.5": 0.18747541209251087
+  },
+  "scenarios": [
+    {
+      "fp_cost": 2,
+      "fn_cost": 20,
+      "threshold": 0.09090909090909091,
+      "model_cost_per_job": 1.6034406050719265,
+      "always_alert": 1.6034406050719265,
+      "never_alert": 3.965593949280736,
+      "alert_rate": 1.0,
+      "missed_failures": 0,
+      "false_alarms": 5406
+    },
+    {
+      "fp_cost": 4,
+      "fn_cost": 20,
+      "threshold": 0.16666666666666666,
+      "model_cost_per_job": 2.8966335458994514,
+      "always_alert": 3.206881210143853,
+      "never_alert": 3.965593949280736,
+      "alert_rate": 0.6519353403529586,
+      "missed_failures": 304,
+      "false_alarms": 3363
+    }
+  ],
+  "review_cost": 4
+}

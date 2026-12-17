@@ -53,9 +53,16 @@ and 1.6034 on June, because June's failure rate is lower. Every model's cost equ
 ## Q3. Alert threshold: derivation, and what if the false-alarm cost doubles?
 
 See **Decision rule derivation** below. Summary: alert when 2(1-p) < 20p, i.e. p > 2/22 = 1/11 ≈ 0.0909, computed in
-`src/config.py` as `COST_FP / (COST_FP + COST_FN)`. If FP doubles to 4, p* = 4/24 = 1/6 ≈ 0.167. With our model that would
-matter: June predictions start at 0.1047, so a threshold of 0.167 would turn part of the low-risk tail into "ok" decisions.
-That effect is **NOT RUN** (we did not re-score June at FP = 4).
+`src/config.py` as `COST_FP / (COST_FP + COST_FN)`. If FP doubles to 4, p* = 4/24 = 1/6 ≈ 0.167.
+
+Re-scoring the validated model's June predictions (`python -m src.sensitivity`, `reports/cost_sensitivity.md`):
+
+| FP cost | Threshold | Model cost/job | Always alert | Alert rate | Missed failures | False alarms |
+|---|---|---|---|---|---|---|
+| 2 (real) | 0.0909 | 1.6034 | 1.6034 | 1.000 | 0 | 5,406 |
+| 4 (doubled) | 0.1667 | 2.8966 | 3.2069 | 0.652 | 304 | 3,363 |
+
+With the real costs the model alerts on everything. If false alarms cost 4, it stops alerting on the lowest-risk 34.8% of jobs and saves 0.3102 per job against always-alert. The model's ranking has value; the 20:2 cost matrix is what makes "alert on everything" optimal. (This is a what-if on test-month predictions; nothing was chosen on June.)
 
 ## Q4. How does the abstain rule decide, how often does it fire, and why is that the right trade-off?
 

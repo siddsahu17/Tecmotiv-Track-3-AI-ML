@@ -48,6 +48,7 @@ eda:
 run:
 	$(PYTHON) -m src.leakage_demo
 	$(PYTHON) -m src.train
+	$(PYTHON) -m src.sensitivity
 	$(PYTHON) drift_report.py --train data/train.csv --batch data/train.csv --time-split --out reports/drift_june.md
 
 predict:

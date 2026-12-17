@@ -137,6 +137,7 @@ src/models.py        prior rate, logistic regression, LightGBM, EBM wrappers
 src/calibration.py   isotonic / sigmoid calibrators, May-only selection rule, reliability plot
 src/decide.py        cost threshold + readable out-of-distribution review rules
 src/explain.py       top-3 reasons from real contributions
+src/sensitivity.py   Q3 what-if: costs at a doubled false-alarm cost
 src/train.py         `make run`: tuning, comparison, calibration, review study, final artifacts, results.md
 src/predict.py       `make predict` + the Predictor shared with the API
 src/api.py           FastAPI app
