@@ -138,5 +138,16 @@ decisions.md         Q1-Q6, results, requirements table, stand-ins, AI log
 
 ## Verification
 
-Clean-clone test (fresh `git clone`, only `train.csv` copied in, then `make install && make run && make predict && make test`
-and `docker build`): **PENDING**.
+Clean-clone test, run on 2026-12-18 against commit `3950086`: a fresh `git clone` (no `data/` folder: `train.csv` is not in
+the repo), `train.csv` copied into `data/`, then:
+
+| Step | Result |
+|---|---|
+| `make install` | OK (fresh `.venv`, pinned requirements) |
+| `make run` | OK: leakage demo, tuning (best trial 25, 43 trees), EBM chosen, final model on 33,257 Jan-May jobs, June drift report |
+| `make predict INPUT=tests/fixtures/fake_future.csv` | OK: 1,006 rows, alert 1000 / ok 0 / review 6 |
+| `make test` | 33 passed |
+| Reproducibility | `reports/results.md`, `reports/leakage_demo.md`, `artifacts/metrics.json`, `reports/drift_june.md` byte-identical to the committed versions |
+| `docker build` | OK (1.09 GB image) |
+
+Run on Windows with `mingw32-make`; the Linux path is exercised only through the Docker build (`make` itself inside Linux: **NOT TESTED**).

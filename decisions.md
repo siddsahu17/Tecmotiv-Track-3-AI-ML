@@ -165,7 +165,7 @@ Time split (train Jan-Apr, test June, n = 6,743). Full table for all splits: `re
 | T | `make run` reproducible with fixed seeds | `Makefile`, `SEED = 42` | Done | Yes (`results.md` and `metrics.json` byte-identical across two runs) |
 | T | Docker, `.env.example`, Makefile | `Dockerfile`, `.env.example`, `Makefile`, `render.yaml` | Done | Yes (built and run locally) |
 | T | Public deployment | Render (`render.yaml`) | Pending | **NOT TESTED** |
-| T | Clean clone runs | see README "Verification" | In progress | **PENDING** (clean-clone run in progress) |
+| T | Clean clone runs | README "Verification" | Done | Yes: fresh clone + `train.csv` -> install, run, predict, test (33 passed), outputs byte-identical, `docker build` OK |
 | D | decisions.md Q1-Q6, results, reliability plot, stand-ins, AI log | this file | Done | n/a |
 
 ## Stand-ins and assumptions
