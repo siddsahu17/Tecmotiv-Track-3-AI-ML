@@ -1360,5 +1360,45 @@
       }
     ],
     "always_alert_cost": 1.591
+  },
+  "final_model": {
+    "model_version": "1.0.0",
+    "model_type": "ebm",
+    "calibrator": "none",
+    "trained_on": {
+      "from": "2026-01-01 00:01:00",
+      "to": "2026-05-31 23:43:00",
+      "n": 33257
+    },
+    "calibrated_on": {
+      "from": "2026-06-01 00:00:00",
+      "to": "2026-06-30 23:54:00",
+      "n": 6743
+    },
+    "features": [
+      "file_type",
+      "protocol",
+      "source",
+      "region",
+      "size_mb",
+      "concurrent_jobs",
+      "queue_depth",
+      "dest_latency_ms",
+      "chunk_size_mb",
+      "hour_of_day",
+      "day_of_week",
+      "quota_warning",
+      "log_size_mb",
+      "log_n_chunks",
+      "high_concurrency",
+      "high_queue",
+      "is_archive"
+    ],
+    "alert_threshold": 0.090909,
+    "ood_bounds": "min_max",
+    "review_on_unseen_tenant_default": true,
+    "seed": 42,
+    "lightgbm_params": null,
+    "explanations": "log-odds contributions of the uncalibrated model (src/explain.py)"
   }
 }

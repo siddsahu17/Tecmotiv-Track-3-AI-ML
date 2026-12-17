@@ -1,0 +1,32 @@
+{
+  "file_type": [
+    "csv",
+    "json",
+    "parquet",
+    "pdf",
+    "tar.gz",
+    "xlsx",
+    "xml",
+    "zip"
+  ],
+  "protocol": [
+    "azure-blob",
+    "gcs",
+    "https",
+    "s3",
+    "sftp"
+  ],
+  "source": [
+    "api",
+    "partner-push",
+    "scheduled",
+    "upload"
+  ],
+  "region": [
+    "ap-southeast-1",
+    "eu-central-1",
+    "eu-west-1",
+    "us-east-1",
+    "us-west-2"
+  ]
+}

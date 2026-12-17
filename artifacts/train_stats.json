@@ -1,0 +1,159 @@
+{
+  "n_rows": 33257,
+  "ts_min": "2026-01-01 00:01:00",
+  "ts_max": "2026-05-31 23:43:00",
+  "categories": {
+    "file_type": [
+      "csv",
+      "json",
+      "parquet",
+      "pdf",
+      "tar.gz",
+      "xlsx",
+      "xml",
+      "zip"
+    ],
+    "protocol": [
+      "azure-blob",
+      "gcs",
+      "https",
+      "s3",
+      "sftp"
+    ],
+    "source": [
+      "api",
+      "partner-push",
+      "scheduled",
+      "upload"
+    ],
+    "region": [
+      "ap-southeast-1",
+      "eu-central-1",
+      "eu-west-1",
+      "us-east-1",
+      "us-west-2"
+    ]
+  },
+  "discrete_values": {
+    "chunk_size_mb": [
+      4.0,
+      8.0,
+      16.0,
+      32.0,
+      64.0
+    ]
+  },
+  "tenants": [
+    "tenant_001",
+    "tenant_002",
+    "tenant_003",
+    "tenant_004",
+    "tenant_005",
+    "tenant_006",
+    "tenant_007",
+    "tenant_008",
+    "tenant_009",
+    "tenant_010",
+    "tenant_011",
+    "tenant_012",
+    "tenant_013",
+    "tenant_014",
+    "tenant_015",
+    "tenant_016",
+    "tenant_017",
+    "tenant_018",
+    "tenant_019",
+    "tenant_020",
+    "tenant_021",
+    "tenant_022",
+    "tenant_023",
+    "tenant_024",
+    "tenant_025",
+    "tenant_026",
+    "tenant_027",
+    "tenant_028",
+    "tenant_029",
+    "tenant_030",
+    "tenant_031",
+    "tenant_032",
+    "tenant_033",
+    "tenant_034",
+    "tenant_035",
+    "tenant_036",
+    "tenant_037",
+    "tenant_038",
+    "tenant_039",
+    "tenant_040",
+    "tenant_041",
+    "tenant_042",
+    "tenant_043",
+    "tenant_044",
+    "tenant_045",
+    "tenant_046",
+    "tenant_047",
+    "tenant_048",
+    "tenant_049",
+    "tenant_050",
+    "tenant_051",
+    "tenant_052",
+    "tenant_053",
+    "tenant_054",
+    "tenant_055",
+    "tenant_056",
+    "tenant_057",
+    "tenant_058",
+    "tenant_059",
+    "tenant_060"
+  ],
+  "numeric_bounds": {
+    "size_mb": {
+      "min": 0.1,
+      "p0.1": 0.1,
+      "p99.9": 50000.0,
+      "max": 50000.0
+    },
+    "concurrent_jobs": {
+      "min": 0.0,
+      "p0.1": 0.0,
+      "p99.9": 20.0,
+      "max": 20.0
+    },
+    "queue_depth": {
+      "min": 0.0,
+      "p0.1": 0.0,
+      "p99.9": 150.0,
+      "max": 150.0
+    },
+    "dest_latency_ms": {
+      "min": 0.0,
+      "p0.1": 1.0,
+      "p99.9": 2252.672,
+      "max": 6904.0
+    },
+    "chunk_size_mb": {
+      "min": 4.0,
+      "p0.1": 4.0,
+      "p99.9": 64.0,
+      "max": 64.0
+    },
+    "hour_of_day": {
+      "min": 0.0,
+      "p0.1": 0.0,
+      "p99.9": 23.0,
+      "max": 23.0
+    },
+    "day_of_week": {
+      "min": 0.0,
+      "p0.1": 0.0,
+      "p99.9": 6.0,
+      "max": 6.0
+    },
+    "quota_warning": {
+      "min": 0.0,
+      "p0.1": 0.0,
+      "p99.9": 1.0,
+      "max": 1.0
+    }
+  },
+  "bounds_kind": "min_max"
+}

@@ -68,7 +68,11 @@ Alert if calibrated p_fail > FP/(FP+FN) = 2/(2+20) = 0.0909; review (-1) if any 
 | Tenant folds, unseen-tenant rule ON (default) | 40,000 | 100.00% | 4.0000 | 1.5911 | out_of_range 1, unseen_tenant 39,999 |
 | Tenant folds, unseen-tenant rule OFF | 40,000 | 0.00% | 1.5911 | 1.5911 | out_of_range 1 |
 
-On the tenant-grouped folds every test tenant is new by construction, so the brief's unseen-tenant rule sends 100.0% of jobs to review and costs 4.0000/job, against 1.5911/job with that rule switched off (`REVIEW_ON_UNSEEN_TENANT=false`). The model does not use tenant_id, and its quality on unseen tenants (AUC 0.6229) is the same as on known tenants, so the rule buys caution, not accuracy. It stays ON by default because the brief requires it; the trade-off is discussed in decisions.md Q4.
+On the tenant-grouped folds every test tenant is new by construction, so the brief's unseen-tenant rule sends 100.0% of jobs to review and costs 4.0000/job, against 1.5911/job with that rule switched off (`REVIEW_ON_UNSEEN_TENANT=false`). The model does not use tenant_id; its AUC on unseen tenants (tenant folds, 0.6229) is close to its AUC when every test tenant is known (random split, 0.6273), so the rule buys caution, not accuracy. It stays ON by default because the brief requires it; the trade-off is discussed in decisions.md Q4.
+
+## Shipped model
+
+`ebm` + `none` calibration, version 1.0.0. Trained on 33,257 jobs (2026-01-01 00:01:00 to 2026-05-31 23:43:00), calibrated on 6,743 June jobs. The test numbers above come from the validated Jan-Apr / May / June protocol; the shipped model is the same configuration refitted with May included (decisions.md, stand-ins). Artifacts: `artifacts/` (model, calibrator, categories, train_stats.json, model_info.json).
 
 ## LightGBM tuning
 

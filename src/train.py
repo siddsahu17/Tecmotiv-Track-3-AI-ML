@@ -9,6 +9,7 @@ import random
 from collections import Counter
 from typing import Any, Callable
 
+import joblib
 import numpy as np
 import pandas as pd
 from sklearn.model_selection import ParameterSampler
@@ -16,6 +17,14 @@ from sklearn.model_selection import ParameterSampler
 from src.config import (
     ALERT_THRESHOLD,
     ARTIFACTS_DIR,
+    CALIB_END,
+    CALIBRATOR_FILE,
+    CATEGORIES_FILE,
+    MODEL_FILE,
+    MODEL_INFO_FILE,
+    MODEL_VERSION,
+    OOD_BOUNDS,
+    TRAIN_STATS_FILE,
     CALIBRATION_MIN_SE,
     COST_ABSTAIN,
     COST_FN,
@@ -35,7 +44,7 @@ from src.config import (
     TUNE_VAL_START,
     TRAIN_END,
 )
-from src.features import build_features, fit_categories
+from src.features import MODEL_FEATURES, build_features, fit_categories
 from src.metrics import cost_per_job, decide_from_p, evaluate
 from src.models import EBMModel, LGBMModel, LogisticModel, PriorModel
 from src.decide import compute_train_stats, decide, ood_flags
@@ -194,6 +203,40 @@ def review_study(df: pd.DataFrame, results: dict[str, dict[str, SchemeResult]], 
     return out
 
 
+# ----------------------------------------------------------------------------- final artifacts (requirement 9)
+def fit_final(df: pd.DataFrame, factories: dict[str, Callable[[], Any]], chosen: str, calibrator: str,
+              lgbm_params: dict[str, Any]) -> dict[str, Any]:
+    """Retrain the chosen model on Jan-May, fit the chosen calibrator on June, save everything predict/api need.
+
+    The metrics reported in results.md come from the validated protocol (train Jan-Apr, calibrate May, test June);
+    this final fit only uses one more month of data for the shipped model (decisions.md, stand-ins).
+    """
+    ts, y = df["_ts"], df[TARGET].to_numpy()
+    fit_idx = np.flatnonzero(ts < CALIB_END)
+    cal_idx = np.flatnonzero(ts >= CALIB_END)
+    cats = fit_categories(df.iloc[fit_idx])
+    X = build_features(df, cats)
+    model = factories[chosen]().fit(X.iloc[fit_idx], y[fit_idx])
+    cal = CALIBRATORS[calibrator]().fit(model.predict_proba(X.iloc[cal_idx]), y[cal_idx])
+    stats = compute_train_stats(df.iloc[fit_idx])
+    info = {
+        "model_version": MODEL_VERSION, "model_type": chosen, "calibrator": calibrator,
+        "trained_on": {"from": str(ts.iloc[fit_idx].min()), "to": str(ts.iloc[fit_idx].max()), "n": int(len(fit_idx))},
+        "calibrated_on": {"from": str(ts.iloc[cal_idx].min()), "to": str(ts.iloc[cal_idx].max()), "n": int(len(cal_idx))},
+        "features": MODEL_FEATURES, "alert_threshold": ALERT_THRESHOLD, "ood_bounds": OOD_BOUNDS,
+        "review_on_unseen_tenant_default": True, "seed": SEED,
+        "lightgbm_params": lgbm_params if chosen == "lightgbm" else None,
+        "explanations": "log-odds contributions of the uncalibrated model (src/explain.py)",
+    }
+    ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+    joblib.dump(model, ARTIFACTS_DIR / MODEL_FILE)
+    joblib.dump(cal, ARTIFACTS_DIR / CALIBRATOR_FILE)
+    for fname, obj in [(CATEGORIES_FILE, cats), (TRAIN_STATS_FILE, stats), (MODEL_INFO_FILE, info)]:
+        (ARTIFACTS_DIR / fname).write_text(json.dumps(to_jsonable(obj), indent=2), encoding="utf-8", newline="\n")
+    print(f"final model: {chosen} + {calibrator}, trained on {len(fit_idx):,} Jan-May jobs, calibrated on {len(cal_idx):,} June jobs")
+    return info
+
+
 # ----------------------------------------------------------------------------- reporting
 def fmt(v: Any, nd: int = 4) -> str:
     return "n/a" if v is None or (isinstance(v, float) and np.isnan(v)) else f"{v:.{nd}f}"
@@ -261,6 +304,7 @@ def write_results(M: dict[str, Any], results: dict[str, dict[str, SchemeResult]]
         "",
         *calibration_section(M),
         *review_section(M),
+        *final_section(M),
         "## LightGBM tuning",
         "",
         f"{N_SEARCH} seeded random configurations, each fit on Jan-Mar (n = {tun['train_rows']:,}) with early stopping on "
@@ -366,11 +410,22 @@ def review_section(M: dict[str, Any]) -> list[str]:
     on, off = R["tenant_folds_unseen_tenant_rule_on"], R["tenant_folds_unseen_tenant_rule_off"]
     lines += ["", f"On the tenant-grouped folds every test tenant is new by construction, so the brief's unseen-tenant rule sends "
               f"{on['review_rate']:.1%} of jobs to review and costs {on['cost_with_rule']:.4f}/job, against {off['cost_with_rule']:.4f}/job "
-              "with that rule switched off (`REVIEW_ON_UNSEEN_TENANT=false`). The model does not use tenant_id, and its quality on "
-              f"unseen tenants (AUC {M['models'][M['selection']['chosen']]['tenant']['metrics']['auc']:.4f}) is the same as on known tenants, "
+              "with that rule switched off (`REVIEW_ON_UNSEEN_TENANT=false`). The model does not use tenant_id; its AUC on unseen "
+              f"tenants (tenant folds, {M['models'][M['selection']['chosen']]['tenant']['metrics']['auc']:.4f}) is close to its AUC "
+              f"when every test tenant is known (random split, {M['models'][M['selection']['chosen']]['random']['metrics']['auc']:.4f}), "
               "so the rule buys caution, not accuracy. It stays ON by default because the brief requires it; the trade-off is discussed "
               "in decisions.md Q4.", ""]
     return lines
+
+
+def final_section(M: dict[str, Any]) -> list[str]:
+    f = M["final_model"]
+    return ["## Shipped model", "",
+            f"`{f['model_type']}` + `{f['calibrator']}` calibration, version {f['model_version']}. Trained on "
+            f"{f['trained_on']['n']:,} jobs ({f['trained_on']['from']} to {f['trained_on']['to']}), calibrated on "
+            f"{f['calibrated_on']['n']:,} June jobs. The test numbers above come from the validated Jan-Apr / May / June protocol; "
+            "the shipped model is the same configuration refitted with May included (decisions.md, stand-ins). "
+            "Artifacts: `artifacts/` (model, calibrator, categories, train_stats.json, model_info.json).", ""]
 
 
 def to_jsonable(o: Any) -> Any:
@@ -420,6 +475,7 @@ def main() -> None:
     if leak_path.exists():
         M["leakage_demo"] = json.loads(leak_path.read_text(encoding="utf-8"))
     ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+    M["final_model"] = fit_final(df, factories, chosen, best_cal, tuning["best_params"])
     write_results(M, results)
     (ARTIFACTS_DIR / METRICS_FILE).write_text(json.dumps(to_jsonable(M), indent=2), encoding="utf-8", newline="\n")
     print(f"chosen model: {M['selection']['chosen']} | wrote {RESULTS_PATH.name} and {METRICS_FILE}")
