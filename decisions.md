@@ -10,6 +10,20 @@
 | OOD review bounds | The EDA instructions suggested p0.1/p99.9 bounds (the brief only says "out-of-range size") | Training [min, max] for numerics; p0.1/p99.9 kept for drift monitoring | Review (cost 4) is never cheaper than alerting (<= 2), so it should only fire on true extrapolation. Back-test in `reports/eda.md` §7: 1 June job flagged vs 14. |
 | `data/train.csv` in git | It was committed in the initial commit (4.7 MB) | Untracked from phase 1 on and gitignored (`data/*.csv`); README says where to put it | The phase-12 check requires it not to be tracked. It still exists in the history of the first commit (`76ffb76`); removing it from history would need a force-push rewrite, which was not done. |
 
+## Decision rule derivation (requirement 5)
+
+Let p = calibrated P(fail) for one job. Expected cost of each action:
+
+| Action | Cost if the job fails (prob. p) | Cost if it succeeds (prob. 1-p) | Expected cost |
+|---|---|---|---|
+| alert (1) | 0 | FP = 2 | 2(1 - p) |
+| ok (0) | FN = 20 | 0 | 20p |
+| review (-1) | 4 | 4 | 4 |
+
+- **Alert vs ok:** alert when 2(1 - p) < 20p, i.e. p > 2 / (2 + 20) = **1/11 ≈ 0.0909** (`ALERT_THRESHOLD = COST_FP / (COST_FP + COST_FN)` in `src/config.py`, never hard-coded).
+- **If the false-alarm cost doubles (FP = 4):** p* = 4 / (4 + 20) = **1/6 ≈ 0.167**. Fewer alerts; jobs with 0.091 < p <= 0.167 become "ok".
+- **Review never wins on cost:** the best of alert/ok costs min(2(1 - p), 20p) <= 2(1 - p) <= 2 < 4 for every p. So abstaining is only rational when p itself cannot be trusted: the input is out of distribution (unseen tenant or category, out-of-range value, bad/inconsistent timestamp, missing value). Those rules live in `src/decide.py`, outside the model.
+
 ## AI log (where Claude got something wrong and how it was caught)
 
 | Date | What was wrong | How it was caught | Fix |

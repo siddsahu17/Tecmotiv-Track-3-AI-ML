@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import random
+from collections import Counter
 from typing import Any, Callable
 
 import numpy as np
@@ -16,6 +17,7 @@ from src.config import (
     ALERT_THRESHOLD,
     ARTIFACTS_DIR,
     CALIBRATION_MIN_SE,
+    COST_ABSTAIN,
     COST_FN,
     COST_FP,
     EARLY_STOPPING_ROUNDS,
@@ -36,8 +38,9 @@ from src.config import (
 from src.features import build_features, fit_categories
 from src.metrics import cost_per_job, decide_from_p, evaluate
 from src.models import EBMModel, LGBMModel, LogisticModel, PriorModel
+from src.decide import compute_train_stats, decide, ood_flags
 from src.calibration import CALIBRATORS, choose_calibrator, reliability_plot
-from src.validation import SCHEMES, SchemeResult, load_train, run_scheme, time_folds
+from src.validation import SCHEMES, SchemeResult, load_train, run_scheme, tenant_folds, time_folds
 
 SEARCH_SPACE = {
     "num_leaves": [4, 8, 16, 31],
@@ -163,6 +166,34 @@ def calibration_study(df: pd.DataFrame, factories: dict[str, Callable[[], Any]],
     return out, curves
 
 
+# ----------------------------------------------------------------------------- review rule (requirement 5)
+def _review_summary(y: np.ndarray, p: np.ndarray, flags: list) -> dict[str, Any]:
+    with_rule = evaluate(y, p, decide(p, flags))
+    without = evaluate(y, p)
+    first = Counter(f[0]["rule"] for f in flags if f)
+    return {"n": int(len(y)), "review_rate": with_rule["review_rate"], "cost_with_rule": with_rule["cost_per_job"],
+            "cost_without_rule": without["cost_per_job"], "alert_rate_with_rule": with_rule["alert_rate"],
+            "first_rule_counts": dict(sorted(first.items()))}
+
+
+def review_study(df: pd.DataFrame, results: dict[str, dict[str, SchemeResult]], chosen: str,
+                 june_p_calibrated: np.ndarray) -> dict[str, Any]:
+    """Share of jobs the OOD rules send to review, and the expected-cost impact, on June and on unseen-tenant folds."""
+    y = df[TARGET].to_numpy()
+    tf = time_folds(df)[0]
+    stats = compute_train_stats(df.iloc[tf.train])
+    out = {"time_june": _review_summary(y[tf.test], june_p_calibrated, ood_flags(df.iloc[tf.test], stats))}
+    tenant_res = results[chosen]["tenant"]
+    for flag in (True, False):
+        flags = []
+        for fold in tenant_folds(df):
+            flags += ood_flags(df.iloc[fold.test], compute_train_stats(df.iloc[fold.train]), review_on_unseen_tenant=flag)
+        out[f"tenant_folds_unseen_tenant_rule_{'on' if flag else 'off'}"] = _review_summary(tenant_res.y, tenant_res.p, flags)
+    for k, v in out.items():
+        print(f"review {k}: share={v['review_rate']:.4f} cost with={v['cost_with_rule']:.4f} without={v['cost_without_rule']:.4f}")
+    return out
+
+
 # ----------------------------------------------------------------------------- reporting
 def fmt(v: Any, nd: int = 4) -> str:
     return "n/a" if v is None or (isinstance(v, float) and np.isnan(v)) else f"{v:.{nd}f}"
@@ -229,6 +260,7 @@ def write_results(M: dict[str, Any], results: dict[str, dict[str, SchemeResult]]
         f"June is {t[best]['best_threshold_ref']:.4f}, costing {fmt(t[best]['best_threshold_cost_ref'])}/job.",
         "",
         *calibration_section(M),
+        *review_section(M),
         "## LightGBM tuning",
         "",
         f"{N_SEARCH} seeded random configurations, each fit on Jan-Mar (n = {tun['train_rows']:,}) with early stopping on "
@@ -316,6 +348,31 @@ def calibration_section(M: dict[str, Any]) -> list[str]:
     return lines
 
 
+def review_section(M: dict[str, Any]) -> list[str]:
+    R = M["review"]
+    labels = {"time_june": "June test (rules fitted on Jan-Apr)",
+              "tenant_folds_unseen_tenant_rule_on": "Tenant folds, unseen-tenant rule ON (default)",
+              "tenant_folds_unseen_tenant_rule_off": "Tenant folds, unseen-tenant rule OFF"}
+    lines = ["## Decision rule and review (requirement 5)", "",
+             f"Alert if calibrated p_fail > FP/(FP+FN) = {COST_FP}/({COST_FP}+{COST_FN}) = {ALERT_THRESHOLD:.4f}; "
+             f"review (-1) if any out-of-distribution rule fires (src/decide.py). Review costs {COST_ABSTAIN} per job, "
+             "more than any alert, so it only pays off when the probability cannot be trusted. Derivation: decisions.md Q3/Q4.", "",
+             "| Evaluation | n | Review share | Cost/job with review rule | Cost/job without | Rules that fired first |",
+             "|---|---|---|---|---|---|"]
+    for k, v in R.items():
+        rules = ", ".join(f"{r} {n:,}" for r, n in v["first_rule_counts"].items()) or "none"
+        lines.append(f"| {labels[k]} | {v['n']:,} | {v['review_rate']:.2%} | {v['cost_with_rule']:.4f} | "
+                     f"{v['cost_without_rule']:.4f} | {rules} |")
+    on, off = R["tenant_folds_unseen_tenant_rule_on"], R["tenant_folds_unseen_tenant_rule_off"]
+    lines += ["", f"On the tenant-grouped folds every test tenant is new by construction, so the brief's unseen-tenant rule sends "
+              f"{on['review_rate']:.1%} of jobs to review and costs {on['cost_with_rule']:.4f}/job, against {off['cost_with_rule']:.4f}/job "
+              "with that rule switched off (`REVIEW_ON_UNSEEN_TENANT=false`). The model does not use tenant_id, and its quality on "
+              f"unseen tenants (AUC {M['models'][M['selection']['chosen']]['tenant']['metrics']['auc']:.4f}) is the same as on known tenants, "
+              "so the rule buys caution, not accuracy. It stays ON by default because the brief requires it; the trade-off is discussed "
+              "in decisions.md Q4.", ""]
+    return lines
+
+
 def to_jsonable(o: Any) -> Any:
     if isinstance(o, dict):
         return {str(k): to_jsonable(v) for k, v in o.items()}
@@ -354,7 +411,10 @@ def main() -> None:
     cal_models = list(dict.fromkeys([chosen, "logistic_regression"]))
     M["calibration"], curves = calibration_study(df, factories, cal_models)
     cv = curves[chosen]
-    reliability_plot(cv.pop("_y"), cv, ALERT_THRESHOLD, f"Reliability on June: {chosen} (trained Jan-Apr, calibrated on May)",
+    y_june = cv.pop("_y")
+    best_cal = M["calibration"][chosen]["chosen_calibrator"]
+    M["review"] = review_study(df, results, chosen, cv["uncalibrated" if best_cal == "none" else best_cal])
+    reliability_plot(y_june, cv, ALERT_THRESHOLD, f"Reliability on June: {chosen} (trained Jan-Apr, calibrated on May)",
                      RELIABILITY_PLOT_PATH)
     leak_path = ARTIFACTS_DIR / LEAKAGE_METRICS_FILE
     if leak_path.exists():

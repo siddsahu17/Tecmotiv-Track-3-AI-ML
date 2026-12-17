@@ -1297,6 +1297,39 @@
       "n_test": 6743
     }
   },
+  "review": {
+    "time_june": {
+      "n": 6743,
+      "review_rate": 0.000148,
+      "cost_with_rule": 1.603737,
+      "cost_without_rule": 1.603441,
+      "alert_rate_with_rule": 0.999852,
+      "first_rule_counts": {
+        "out_of_range": 1
+      }
+    },
+    "tenant_folds_unseen_tenant_rule_on": {
+      "n": 40000,
+      "review_rate": 1.0,
+      "cost_with_rule": 4.0,
+      "cost_without_rule": 1.59105,
+      "alert_rate_with_rule": 0.0,
+      "first_rule_counts": {
+        "out_of_range": 1,
+        "unseen_tenant": 39999
+      }
+    },
+    "tenant_folds_unseen_tenant_rule_off": {
+      "n": 40000,
+      "review_rate": 2.5e-05,
+      "cost_with_rule": 1.5911,
+      "cost_without_rule": 1.59105,
+      "alert_rate_with_rule": 0.999975,
+      "first_rule_counts": {
+        "out_of_range": 1
+      }
+    }
+  },
   "leakage_demo": {
     "split": "random 80/20 stratified",
     "n_test": 8000,

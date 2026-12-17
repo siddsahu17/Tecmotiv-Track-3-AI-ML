@@ -58,6 +58,18 @@ Rule history: the first version picked the lowest May CV Brier with no margin. F
 
 The orange dotted line is the alert threshold: calibration matters most there, because it decides alert vs ok.
 
+## Decision rule and review (requirement 5)
+
+Alert if calibrated p_fail > FP/(FP+FN) = 2/(2+20) = 0.0909; review (-1) if any out-of-distribution rule fires (src/decide.py). Review costs 4 per job, more than any alert, so it only pays off when the probability cannot be trusted. Derivation: decisions.md Q3/Q4.
+
+| Evaluation | n | Review share | Cost/job with review rule | Cost/job without | Rules that fired first |
+|---|---|---|---|---|---|
+| June test (rules fitted on Jan-Apr) | 6,743 | 0.01% | 1.6037 | 1.6034 | out_of_range 1 |
+| Tenant folds, unseen-tenant rule ON (default) | 40,000 | 100.00% | 4.0000 | 1.5911 | out_of_range 1, unseen_tenant 39,999 |
+| Tenant folds, unseen-tenant rule OFF | 40,000 | 0.00% | 1.5911 | 1.5911 | out_of_range 1 |
+
+On the tenant-grouped folds every test tenant is new by construction, so the brief's unseen-tenant rule sends 100.0% of jobs to review and costs 4.0000/job, against 1.5911/job with that rule switched off (`REVIEW_ON_UNSEEN_TENANT=false`). The model does not use tenant_id, and its quality on unseen tenants (AUC 0.6229) is the same as on known tenants, so the rule buys caution, not accuracy. It stays ON by default because the brief requires it; the trade-off is discussed in decisions.md Q4.
+
 ## LightGBM tuning
 
 30 seeded random configurations, each fit on Jan-Mar (n = 19,945) with early stopping on April log loss (n = 6,632); May and June are never used. Best trial 25: `num_leaves=4`, `max_depth=-1`, `learning_rate=0.1`, `min_child_samples=200`, `subsample=0.6`, `colsample_bytree=0.7`, `reg_lambda=0.0`, `n_estimators=43`.
