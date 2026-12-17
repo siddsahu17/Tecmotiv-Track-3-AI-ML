@@ -1,4 +1,4 @@
-# Usage: make install | eda | run | predict INPUT=.. OUTPUT=.. | serve | drift BATCH=.. | test | docker-build | docker-run
+# Usage: make install | install-ui | eda | run | predict INPUT=.. OUTPUT=.. | serve | ui | drift BATCH=.. | test | docker-build | docker-run
 -include .env
 export
 
@@ -16,7 +16,7 @@ INPUT ?= tests/fixtures/fake_future.csv
 OUTPUT ?= pred.csv
 BATCH ?= tests/fixtures/fake_future.csv
 
-.PHONY: install eda run predict serve drift test docker-build docker-run
+.PHONY: install install-ui eda run predict serve ui drift test docker-build docker-run
 
 install:
 ifneq ($(UV),)
@@ -27,6 +27,17 @@ else
 	$(VENV_PY) -m pip install --upgrade pip
 	$(VENV_PY) -m pip install -r requirements.txt
 endif
+
+# Optional Streamlit test UI (after make install)
+install-ui:
+ifneq ($(UV),)
+	uv pip install --python $(VENV_PY) -r requirements-ui.txt
+else
+	$(VENV_PY) -m pip install -r requirements-ui.txt
+endif
+
+ui:
+	$(PYTHON) -m streamlit run ui/app.py
 
 # EDA: figures + reports/eda.md + reports/eda_summary.json, then execute the notebook so its outputs are saved.
 eda:

@@ -1,0 +1,4 @@
+# Optional test UI (ui/app.py). Kept separate so the API Docker image stays small.
+-r requirements.txt
+streamlit==1.68.0
+altair==6.4.0

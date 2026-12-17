@@ -33,6 +33,19 @@ a second run.
 The trained artifacts are committed in `artifacts/`, so `make predict`, `make serve`, `make test` and Docker work without
 `train.csv`. `make run` regenerates them.
 
+## Test UI (Streamlit)
+
+```bash
+make install-ui       # streamlit + altair, pinned in requirements-ui.txt (not in the API image)
+make ui               # opens http://localhost:8501
+```
+
+Tabs: overview, predict one job (presets incl. unseen tenant / unseen protocol, time-consistency override, a 422 check),
+batch predict (CSV upload or the fixture, P(fail) histogram, download), model comparison across splits, calibration and
+the cost-threshold explorer, review-rule study, leakage demo, drift reports (and drift on an uploaded batch), and the EDA.
+The sidebar sends predictions either to the API (`make serve`, Docker or the Render URL) or to the model in-process.
+All numbers are read from `artifacts/` and `reports/`.
+
 ## Docker
 
 ```bash
@@ -129,6 +142,7 @@ src/predict.py       `make predict` + the Predictor shared with the API
 src/api.py           FastAPI app
 src/leakage_demo.py  requirement 1
 src/eda.py           `make eda` (+ src/eda_report.py, notebooks/01_eda.ipynb)
+ui/app.py            `make ui`: Streamlit test bench for the API and the project results
 drift_report.py      requirement 6 (CLI)
 artifacts/           model, calibrator, categories, train_stats.json, metrics.json (committed)
 reports/             eda.md, leakage_demo.md, results.md, reliability.png, drift_*.md, figures/

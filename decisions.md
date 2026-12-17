@@ -183,6 +183,7 @@ Time split (train Jan-Apr, test June, n = 6,743). Full table for all splits: `re
 | Calibrator selection | The brief says "apply a calibration method"; noise-level Brier gains can pick a harmful method | Choose inside May by 5-fold CV Brier, only if > 2 SE better than none (`CALIBRATION_MIN_SE`) | Keeps June untouched; see the AI log for why the margin exists. |
 | Tie-break between models | All models have identical June cost | AUC breaks the tie (EBM) | The pre-stated rule; the AUC gaps are noise, so LightGBM or LR would be equally defensible. |
 | Unseen-tenant review | Brief: unseen tenant -> review; data: model is as good on new tenants | Rule ON by default, switchable by env var | Follows the brief; trade-off quantified in Q4. |
+| Test UI dependencies | CLAUDE.md: pin every dependency in requirements.txt; the UI is optional | Streamlit and Altair pinned in `requirements-ui.txt`, which includes `requirements.txt` | Keeps the API Docker image and `make install` unchanged; the UI is a local test bench, not part of the deployed service. |
 | Tenant folds and pooled AUC | Each fold has its own model | AUC / PR-AUC reported as the mean over folds; cost/Brier pooled | Pooled ranking across different models is biased (see AI log). |
 
 ## Decision rule derivation (requirement 5)
