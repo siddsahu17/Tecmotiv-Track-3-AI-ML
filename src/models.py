@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import joblib
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
@@ -105,7 +106,11 @@ class EBMModel:
         from interpret.glassbox import ExplainableBoostingClassifier
 
         self.model_ = ExplainableBoostingClassifier(random_state=SEED, n_jobs=N_THREADS, **self.params)
-        self.model_.fit(self._prep(X), y)
+        # Threads, not joblib's default loky process pool: on Windows the process pool intermittently deadlocked
+        # (main process spinning, workers idle). EBM boosting runs in native code that releases the GIL, so threads
+        # are faster here and give bit-identical predictions (checked: max difference 0.0).
+        with joblib.parallel_config(backend="threading"):
+            self.model_.fit(self._prep(X), y)
         return self
 
     @staticmethod
