@@ -164,7 +164,7 @@ Time split (train Jan-Apr, test June, n = 6,743). Full table for all splits: `re
 | 9 | `make predict` on future data | `src/predict.py`, `tests/fixtures/fake_future.csv` | Done | Yes |
 | T | `make run` reproducible with fixed seeds | `Makefile`, `SEED = 42` | Done | Yes (`results.md` and `metrics.json` byte-identical across two runs) |
 | T | Docker, `.env.example`, Makefile | `Dockerfile`, `.env.example`, `Makefile`, `render.yaml` | Done | Yes (built and run locally) |
-| T | Public deployment | Render (`render.yaml`) | Pending | **NOT TESTED** |
+| T | Public deployment | https://tecmotiv-track-3-ai-ml.onrender.com (Render, `render.yaml`) | Done | Yes: /health 200, /predict 200 (same p_fail as local), unseen tenant -> -1, invalid input -> 422, 1,000-row batch 200 (end-to-end 3.7-6.7 s from a laptop, see README) |
 | T | Clean clone runs | README "Verification" | Done | Yes: fresh clone + `train.csv` -> install, run, predict, test (33 passed), outputs byte-identical, `docker build` OK |
 | D | decisions.md Q1-Q6, results, reliability plot, stand-ins, AI log | this file | Done | n/a |
 

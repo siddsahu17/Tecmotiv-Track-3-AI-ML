@@ -92,3 +92,10 @@ def test_batch_of_1000_under_2_seconds(client):
     assert len(r.json()) == 1000
     assert [x["job_id"] for x in r.json()] == df["job_id"].tolist()
     assert elapsed < 2.0
+
+
+def test_root_redirects_to_docs_and_process_time_header(client):
+    r = client.get("/", follow_redirects=False)
+    assert r.status_code in (302, 307) and r.headers["location"] == "/docs"
+    h = client.get("/health")
+    assert float(h.headers["X-Process-Time"]) >= 0

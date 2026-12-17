@@ -10,7 +10,7 @@ probability is above the cost-derived alert threshold (0.0909). So it alerts on 
 "always alert" (1.6034 per job). The details and reasons are in [`decisions.md`](decisions.md) and
 [`reports/results.md`](reports/results.md).
 
-**Live API:** `<LIVE URL: pending deployment>`
+**Live API:** https://tecmotiv-track-3-ai-ml.onrender.com (interactive docs: https://tecmotiv-track-3-ai-ml.onrender.com/docs). Free Render instance: the first request after ~15 idle minutes takes up to about a minute while it wakes up.
 
 ## Quickstart
 
@@ -107,7 +107,7 @@ uncalibrated model (`src/explain.py`).
 | `POST /predict/batch`, 1,000 rows, FastAPI TestClient | `pytest -s tests/test_api.py -k 1000` (Windows laptop) | 0.407 s |
 | `POST /predict/batch`, 1,000 rows, real HTTP via `curl` to `make serve` | local uvicorn, Windows laptop | 0.326 s |
 | `POST /predict/batch`, 1,000 rows, real HTTP to the Docker container | local Docker | 0.193 s |
-| Live deployment | Render | **NOT TESTED yet** |
+| `POST /predict/batch`, 1,000 rows, end to end from a laptop to the live Render service (3 runs) | Render free tier | 6.66 s, 3.66 s, 4.06 s (includes uploading ~300 KB of JSON and the download; server-side time: see below) |
 
 ## Results (June test month; train Jan-Apr)
 

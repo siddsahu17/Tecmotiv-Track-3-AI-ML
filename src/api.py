@@ -12,12 +12,14 @@ from __future__ import annotations
 
 import logging
 import os
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Annotated, Any, Literal
 
 import pandas as pd
 from fastapi import FastAPI, Request
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.config import MAX_BATCH, TS_FORMAT
@@ -81,6 +83,20 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="IMDX job-failure early warning", version="1.0", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def process_time_header(request: Request, call_next):
+    """X-Process-Time = server-side seconds, so latency can be measured without the client's network time."""
+    t0 = time.perf_counter()
+    response = await call_next(request)
+    response.headers["X-Process-Time"] = f"{time.perf_counter() - t0:.4f}"
+    return response
+
+
+@app.get("/", include_in_schema=False)
+def root() -> RedirectResponse:
+    return RedirectResponse(url="/docs")
 
 
 def _ts(dt: datetime) -> str:
