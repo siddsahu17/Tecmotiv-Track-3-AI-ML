@@ -1147,6 +1147,156 @@
       "brier": 0.157958
     }
   },
+  "calibration": {
+    "ebm": {
+      "may_cv_brier": {
+        "none": 0.159342,
+        "isotonic": 0.159204,
+        "sigmoid": 0.159329
+      },
+      "may_cv": {
+        "none": {
+          "cv_brier": 0.159342,
+          "improvement_vs_none": -0.0,
+          "se": 0.0,
+          "cv_cost": 1.587126
+        },
+        "isotonic": {
+          "cv_brier": 0.159204,
+          "improvement_vs_none": 0.000138,
+          "se": 0.000207,
+          "cv_cost": 1.619162
+        },
+        "sigmoid": {
+          "cv_brier": 0.159329,
+          "improvement_vs_none": 1.3e-05,
+          "se": 6.2e-05,
+          "cv_cost": 1.587126
+        }
+      },
+      "chosen_calibrator": "none",
+      "june": {
+        "none": {
+          "n": 6743,
+          "fail_rate": 0.19828,
+          "auc": 0.619235,
+          "pr_auc": 0.28614,
+          "log_loss": 0.48363,
+          "brier": 0.154207,
+          "ece": 0.00766,
+          "cost_per_job": 1.603441,
+          "alert_rate": 1.0,
+          "review_rate": 0.0,
+          "best_threshold_ref": 0.1125,
+          "best_threshold_cost_ref": 1.595729
+        },
+        "isotonic": {
+          "n": 6743,
+          "fail_rate": 0.19828,
+          "auc": 0.619146,
+          "pr_auc": 0.275974,
+          "log_loss": 0.48799,
+          "brier": 0.154529,
+          "ece": 0.012013,
+          "cost_per_job": 1.658312,
+          "alert_rate": 0.927925,
+          "review_rate": 0.0,
+          "best_threshold_ref": 0.0375,
+          "best_threshold_cost_ref": 1.602551
+        },
+        "sigmoid": {
+          "n": 6743,
+          "fail_rate": 0.19828,
+          "auc": 0.619235,
+          "pr_auc": 0.28614,
+          "log_loss": 0.483693,
+          "brier": 0.154205,
+          "ece": 0.012694,
+          "cost_per_job": 1.603441,
+          "alert_rate": 1.0,
+          "review_rate": 0.0,
+          "best_threshold_ref": 0.1175,
+          "best_threshold_cost_ref": 1.597212
+        }
+      },
+      "n_calib": 6680,
+      "n_test": 6743
+    },
+    "logistic_regression": {
+      "may_cv_brier": {
+        "none": 0.159788,
+        "isotonic": 0.159821,
+        "sigmoid": 0.159673
+      },
+      "may_cv": {
+        "none": {
+          "cv_brier": 0.159788,
+          "improvement_vs_none": -0.0,
+          "se": 0.0,
+          "cv_cost": 1.587126
+        },
+        "isotonic": {
+          "cv_brier": 0.159821,
+          "improvement_vs_none": -3.2e-05,
+          "se": 0.000234,
+          "cv_cost": 1.602695
+        },
+        "sigmoid": {
+          "cv_brier": 0.159673,
+          "improvement_vs_none": 0.000115,
+          "se": 0.000113,
+          "cv_cost": 1.587126
+        }
+      },
+      "chosen_calibrator": "none",
+      "june": {
+        "none": {
+          "n": 6743,
+          "fail_rate": 0.19828,
+          "auc": 0.615739,
+          "pr_auc": 0.283632,
+          "log_loss": 0.484706,
+          "brier": 0.154569,
+          "ece": 0.006697,
+          "cost_per_job": 1.603441,
+          "alert_rate": 1.0,
+          "review_rate": 0.0,
+          "best_threshold_ref": 0.1075,
+          "best_threshold_cost_ref": 1.598992
+        },
+        "isotonic": {
+          "n": 6743,
+          "fail_rate": 0.19828,
+          "auc": 0.616071,
+          "pr_auc": 0.276939,
+          "log_loss": 0.487606,
+          "brier": 0.154942,
+          "ece": 0.019,
+          "cost_per_job": 1.596619,
+          "alert_rate": 0.994958,
+          "review_rate": 0.0,
+          "best_threshold_ref": 0.065,
+          "best_threshold_cost_ref": 1.596619
+        },
+        "sigmoid": {
+          "n": 6743,
+          "fail_rate": 0.19828,
+          "auc": 0.615739,
+          "pr_auc": 0.283632,
+          "log_loss": 0.484704,
+          "brier": 0.154532,
+          "ece": 0.011557,
+          "cost_per_job": 1.603441,
+          "alert_rate": 1.0,
+          "review_rate": 0.0,
+          "best_threshold_ref": 0.115,
+          "best_threshold_cost_ref": 1.600475
+        }
+      },
+      "n_calib": 6680,
+      "n_test": 6743
+    }
+  },
   "leakage_demo": {
     "split": "random 80/20 stratified",
     "n_test": 8000,

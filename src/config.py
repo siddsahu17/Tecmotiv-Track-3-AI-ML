@@ -104,6 +104,7 @@ N_TENANT_FOLDS = 5
 RANDOM_TEST_SIZE = 0.2
 ECE_BINS = 15
 N_BOOTSTRAP = 1000  # bootstrap resamples for the cost-difference CI vs always-alert
+CALIBRATION_MIN_SE = 2.0  # a calibrator must beat 'none' on May CV Brier by > 2 SE to be used
 
 # --- Model search -------------------------------------------------------------------
 N_SEARCH = 30

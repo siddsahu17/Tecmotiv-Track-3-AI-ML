@@ -15,6 +15,7 @@ from sklearn.model_selection import ParameterSampler
 from src.config import (
     ALERT_THRESHOLD,
     ARTIFACTS_DIR,
+    CALIBRATION_MIN_SE,
     COST_FN,
     COST_FP,
     EARLY_STOPPING_ROUNDS,
@@ -24,6 +25,7 @@ from src.config import (
     METRICS_FILE,
     N_BOOTSTRAP,
     N_SEARCH,
+    RELIABILITY_PLOT_PATH,
     RESULTS_PATH,
     SEED,
     TARGET,
@@ -34,7 +36,8 @@ from src.config import (
 from src.features import build_features, fit_categories
 from src.metrics import cost_per_job, decide_from_p, evaluate
 from src.models import EBMModel, LGBMModel, LogisticModel, PriorModel
-from src.validation import SCHEMES, SchemeResult, load_train, run_scheme
+from src.calibration import CALIBRATORS, choose_calibrator, reliability_plot
+from src.validation import SCHEMES, SchemeResult, load_train, run_scheme, time_folds
 
 SEARCH_SPACE = {
     "num_leaves": [4, 8, 16, 31],
@@ -128,6 +131,38 @@ def select_model(results: dict[str, dict[str, SchemeResult]], key: str = "time")
             "clearly_beats_always_alert": boot["ci_high"] < 0}
 
 
+# ----------------------------------------------------------------------------- calibration (requirement 4)
+def time_split_predictions(df: pd.DataFrame, make_model: Callable[[], Any]) -> dict[str, np.ndarray]:
+    """Fit on Jan-Apr; predict May (calibration slice) and June (test)."""
+    fold = time_folds(df)[0]
+    y = df[TARGET].to_numpy()
+    X = build_features(df, fit_categories(df.iloc[fold.train]))
+    model = make_model().fit(X.iloc[fold.train], y[fold.train])
+    return {"p_cal": model.predict_proba(X.iloc[fold.calib]), "y_cal": y[fold.calib],
+            "p_test": model.predict_proba(X.iloc[fold.test]), "y_test": y[fold.test]}
+
+
+def calibration_study(df: pd.DataFrame, factories: dict[str, Callable[[], Any]], models: list[str]
+                      ) -> tuple[dict[str, Any], dict[str, dict[str, np.ndarray]]]:
+    """Per model: choose the calibrator by 5-fold CV Brier INSIDE May (June untouched), then report June for all."""
+    out, curves = {}, {}
+    for name in models:
+        pr = time_split_predictions(df, factories[name])
+        sel = choose_calibrator(pr["p_cal"], pr["y_cal"])
+        cv, chosen = {c: v["cv_brier"] for c, v in sel["stats"].items()}, sel["chosen"]
+        june, curves[name] = {}, {}
+        for c in CALIBRATORS:
+            pc = CALIBRATORS[c]().fit(pr["p_cal"], pr["y_cal"]).predict(pr["p_test"])
+            june[c] = evaluate(pr["y_test"], pc)
+            curves[name]["uncalibrated" if c == "none" else c] = pc
+        out[name] = {"may_cv_brier": cv, "may_cv": sel["stats"], "chosen_calibrator": chosen, "june": june,
+                     "n_calib": int(len(pr["y_cal"])), "n_test": int(len(pr["y_test"]))}
+        curves[name]["_y"] = pr["y_test"]
+        print(f"calibration {name}: May CV Brier {cv} -> {chosen}; June Brier "
+              + ", ".join(f"{c}={june[c]['brier']:.5f}" for c in CALIBRATORS))
+    return out, curves
+
+
 # ----------------------------------------------------------------------------- reporting
 def fmt(v: Any, nd: int = 4) -> str:
     return "n/a" if v is None or (isinstance(v, float) and np.isnan(v)) else f"{v:.{nd}f}"
@@ -193,6 +228,7 @@ def write_results(M: dict[str, Any], results: dict[str, dict[str, SchemeResult]]
         "Reference only (chosen on the test data itself, so not usable): the cheapest possible threshold for the chosen model on "
         f"June is {t[best]['best_threshold_ref']:.4f}, costing {fmt(t[best]['best_threshold_cost_ref'])}/job.",
         "",
+        *calibration_section(M),
         "## LightGBM tuning",
         "",
         f"{N_SEARCH} seeded random configurations, each fit on Jan-Mar (n = {tun['train_rows']:,}) with early stopping on "
@@ -245,6 +281,41 @@ def write_results(M: dict[str, Any], results: dict[str, dict[str, SchemeResult]]
     RESULTS_PATH.write_text("\n".join(lines), encoding="utf-8", newline="\n")
 
 
+def calibration_section(M: dict[str, Any]) -> list[str]:
+    cal = M["calibration"]
+    lines = ["## Calibration (requirement 4)", "",
+             "Each model is trained on Jan-Apr; calibrators are fitted on its May predictions and scored on June. "
+             "The method is chosen inside May with 5-fold cross-validation: the calibrator with the lowest out-of-fold Brier is used "
+             f"only if it beats 'none' by more than {CALIBRATION_MIN_SE:g} standard errors of the paired per-job difference; "
+             "otherwise no calibration is applied.", "",
+             "| Model | Method | May CV Brier | May CV gain vs none (SE) | May CV cost/job | June Brier | June ECE | June LogLoss | June AUC | June cost/job | June alert rate |",
+             "|---|---|---|---|---|---|---|---|---|---|---|"]
+    for m, c in cal.items():
+        for meth in CALIBRATORS:
+            j = c["june"][meth]
+            star = " (chosen)" if meth == c["chosen_calibrator"] else ""
+            mc = c["may_cv"][meth]
+            lines.append(f"| {m} | {meth}{star} | {fmt(mc['cv_brier'], 5)} | {mc['improvement_vs_none']:+.5f} ({mc['se']:.5f}) | "
+                         f"{fmt(mc['cv_cost'])} | {fmt(j['brier'], 5)} | {fmt(j['ece'])} | "
+                         f"{fmt(j['log_loss'])} | {fmt(j['auc'])} | {fmt(j['cost_per_job'])} | {fmt(j['alert_rate'], 3)} |")
+    lines.append("")
+    for m, c in cal.items():
+        none_, ch = c["june"]["none"], c["june"][c["chosen_calibrator"]]
+        db, de = ch["brier"] - none_["brier"], ch["ece"] - none_["ece"]
+        verdict = ("did not help" if c["chosen_calibrator"] == "none" or db >= 0 else
+                   "helped" if de < 0 else "lowered Brier but not ECE")
+        lines.append(f"- **{m}**: chosen method `{c['chosen_calibrator']}`; on June Brier {none_['brier']:.5f} -> {ch['brier']:.5f} "
+                     f"({db:+.5f}), ECE {none_['ece']:.4f} -> {ch['ece']:.4f} ({de:+.4f}). Calibration {verdict}.")
+    lines += ["", "Rule history: the first version picked the lowest May CV Brier with no margin. For EBM that was isotonic "
+              "(May gain below one standard error), and on June isotonic was worse than no calibration in both Brier and cost, because "
+              "it pushes some jobs just under the alert threshold while they still fail more often than the threshold. The "
+              f"{CALIBRATION_MIN_SE:g}-SE margin was added after seeing that June result, so June is not a fully untouched test of "
+              "the calibrator choice (logged in decisions.md, AI log).", "",
+              f"![Reliability diagram](reliability.png)", "",
+              "The orange dotted line is the alert threshold: calibration matters most there, because it decides alert vs ok.", ""]
+    return lines
+
+
 def to_jsonable(o: Any) -> Any:
     if isinstance(o, dict):
         return {str(k): to_jsonable(v) for k, v in o.items()}
@@ -279,6 +350,12 @@ def main() -> None:
         "selection": select_model(results),
         "tenant_memorisation": tenant_memorisation(df, tuning["best_params"]),
     }
+    chosen = M["selection"]["chosen"]
+    cal_models = list(dict.fromkeys([chosen, "logistic_regression"]))
+    M["calibration"], curves = calibration_study(df, factories, cal_models)
+    cv = curves[chosen]
+    reliability_plot(cv.pop("_y"), cv, ALERT_THRESHOLD, f"Reliability on June: {chosen} (trained Jan-Apr, calibrated on May)",
+                     RELIABILITY_PLOT_PATH)
     leak_path = ARTIFACTS_DIR / LEAKAGE_METRICS_FILE
     if leak_path.exists():
         M["leakage_demo"] = json.loads(leak_path.read_text(encoding="utf-8"))

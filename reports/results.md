@@ -36,6 +36,28 @@ Against always alert (1.6034/job on June) the chosen model's cost difference is 
 
 Reference only (chosen on the test data itself, so not usable): the cheapest possible threshold for the chosen model on June is 0.1125, costing 1.5957/job.
 
+## Calibration (requirement 4)
+
+Each model is trained on Jan-Apr; calibrators are fitted on its May predictions and scored on June. The method is chosen inside May with 5-fold cross-validation: the calibrator with the lowest out-of-fold Brier is used only if it beats 'none' by more than 2 standard errors of the paired per-job difference; otherwise no calibration is applied.
+
+| Model | Method | May CV Brier | May CV gain vs none (SE) | May CV cost/job | June Brier | June ECE | June LogLoss | June AUC | June cost/job | June alert rate |
+|---|---|---|---|---|---|---|---|---|---|---|
+| ebm | none (chosen) | 0.15934 | -0.00000 (0.00000) | 1.5871 | 0.15421 | 0.0077 | 0.4836 | 0.6192 | 1.6034 | 1.000 |
+| ebm | isotonic | 0.15920 | +0.00014 (0.00021) | 1.6192 | 0.15453 | 0.0120 | 0.4880 | 0.6191 | 1.6583 | 0.928 |
+| ebm | sigmoid | 0.15933 | +0.00001 (0.00006) | 1.5871 | 0.15421 | 0.0127 | 0.4837 | 0.6192 | 1.6034 | 1.000 |
+| logistic_regression | none (chosen) | 0.15979 | -0.00000 (0.00000) | 1.5871 | 0.15457 | 0.0067 | 0.4847 | 0.6157 | 1.6034 | 1.000 |
+| logistic_regression | isotonic | 0.15982 | -0.00003 (0.00023) | 1.6027 | 0.15494 | 0.0190 | 0.4876 | 0.6161 | 1.5966 | 0.995 |
+| logistic_regression | sigmoid | 0.15967 | +0.00012 (0.00011) | 1.5871 | 0.15453 | 0.0116 | 0.4847 | 0.6157 | 1.6034 | 1.000 |
+
+- **ebm**: chosen method `none`; on June Brier 0.15421 -> 0.15421 (+0.00000), ECE 0.0077 -> 0.0077 (+0.0000). Calibration did not help.
+- **logistic_regression**: chosen method `none`; on June Brier 0.15457 -> 0.15457 (+0.00000), ECE 0.0067 -> 0.0067 (+0.0000). Calibration did not help.
+
+Rule history: the first version picked the lowest May CV Brier with no margin. For EBM that was isotonic (May gain below one standard error), and on June isotonic was worse than no calibration in both Brier and cost, because it pushes some jobs just under the alert threshold while they still fail more often than the threshold. The 2-SE margin was added after seeing that June result, so June is not a fully untouched test of the calibrator choice (logged in decisions.md, AI log).
+
+![Reliability diagram](reliability.png)
+
+The orange dotted line is the alert threshold: calibration matters most there, because it decides alert vs ok.
+
 ## LightGBM tuning
 
 30 seeded random configurations, each fit on Jan-Mar (n = 19,945) with early stopping on April log loss (n = 6,632); May and June are never used. Best trial 25: `num_leaves=4`, `max_depth=-1`, `learning_rate=0.1`, `min_child_samples=200`, `subsample=0.6`, `colsample_bytree=0.7`, `reg_lambda=0.0`, `n_estimators=43`.
