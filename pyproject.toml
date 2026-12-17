@@ -1,0 +1,18 @@
+[project]
+name = "tecmotiv"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "pandas",
+    "numpy",
+    "seaborn",
+    "matplotlib",
+    "scikit-learn",
+]
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.4.0",
+]
