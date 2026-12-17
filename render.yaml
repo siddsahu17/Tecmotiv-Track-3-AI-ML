@@ -1,0 +1,16 @@
+# Render Blueprint: free Docker web service. Render injects $PORT; the Dockerfile CMD binds to it.
+services:
+  - type: web
+    name: imdx-failure-early-warning
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: MODEL_VERSION
+        value: 1.0.0
+      - key: LOG_LEVEL
+        value: info
+      - key: REVIEW_ON_UNSEEN_TENANT
+        value: "true"

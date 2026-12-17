@@ -1,0 +1,14 @@
+.git
+.venv
+data/
+reports/
+notebooks/
+tests/
+docs/
+*.pdf
+.env
+.env.*
+__pycache__/
+*.pyc
+.pytest_cache/
+pred.csv
